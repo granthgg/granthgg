@@ -21,18 +21,18 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Cards
-        run: python3 -B scripts/build.py
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-
       - name: Snake
         uses: Platane/snk/svg-only@d8f6715049803e982ee5ff501b6b9b7d5deeb09b # v3.5.0
         with:
           github_user_name: ${{ github.repository_owner }}
           outputs: |
-            assets/snake-dark.svg?color_snake=#eef0ec&color_dots=#1b2027,#2b3372,#4450b5,#6272f0,#a3afff
-            assets/snake-light.svg?color_snake=#0b0d10&color_dots=#e2e5e0,#c3ccfc,#8c9bf9,#5369f7,#2440f5
+            build/snake-dark.svg?color_snake=#eef0ec&color_dots=#1b2027,#2b3372,#4450b5,#6272f0,#a3afff
+            build/snake-light.svg?color_snake=#0b0d10&color_dots=#e2e5e0,#c3ccfc,#8c9bf9,#5369f7,#2440f5
+
+      - name: Draw every card
+        run: python3 -B scripts/build.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
 
       - name: Save if anything changed
         run: |

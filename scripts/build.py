@@ -1,14 +1,16 @@
-"""Draws the profile cards from live GitHub data. Standard library only.
+"""Draws every image on the profile from live GitHub data. Standard library only.
 
     GITHUB_TOKEN=... python3 scripts/build.py
 
-Writes assets/terminal-{dark,light}.svg and assets/habits-{dark,light}.svg.
+Each image is written to assets/ in a dark and a light version. The snake comes from Platane/snk,
+which the workflow runs first; it leaves build/snake-{dark,light}.svg for this script to frame.
 """
 import collections
 import datetime as dt
 import json
 import os
 import pathlib
+import re
 import urllib.request
 from html import escape
 
@@ -17,11 +19,26 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 MONO = "ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace"
 DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
 
+# sprite, repository, name, description (one string per line, 29 characters at most)
+PROJECTS = [
+    ("ghost", "sshhh-lanchat", "sshhh-lanchat",
+     ["Encrypted terminal chat for", "your Wi-Fi. One key swaps it", "for a fake build."]),
+    ("sleepy", "Distracted-Drowsy-Driver-Detection", "Drowsy driver detection",
+     ["Spots tired drivers, missing", "seatbelts and phone use in", "real time."]),
+    ("hand", "ISL-Sign-Language-to-Speech-Translation-CNN", "Sign language to speech",
+     ["Turns Indian Sign Language", "into speech in real time."]),
+    ("cart", "Personalised-E-Commerce-Product-Recommendation", "E-commerce recommender",
+     ["Suggests what to buy next.", "Flipkart GRiD 5.0 semi-final."]),
+]
+
+# sprite, label
+BUTTONS = [("portfolio", "Portfolio"), ("linkedin", "LinkedIn"), ("x", "Twitter"), ("email", "Email"), ("lanchat", "lanchat"), ("paper", "IEEE paper")]
+
 THEMES = {
     "dark": dict(bg="#0b0d10", bar="#15191d", line="#2a3035", ink="#eef0ec", mute="#9aa39d", accent="#7c8dff",
-                 rest="#3a4490", paper="#7c8dff", pixel="#0b0d10", ramp=["#1b2027", "#2b3372", "#4450b5", "#6272f0", "#a3afff"]),
+                 rest="#3a4490", paper="#7c8dff", pixel="#0b0d10", tile="#7c8dff", on_tile="#0b0d10", ledge="#3d4aa8", ramp=["#1b2027", "#2b3372", "#4450b5", "#6272f0", "#a3afff"]),
     "light": dict(bg="#f7f8f5", bar="#e9ece6", line="#cfd5cd", ink="#0b0d10", mute="#5e6762", accent="#2440f5",
-                  rest="#b4bffa", paper="#eef0ec", pixel="#1a2fc0", ramp=["#e2e5e0", "#c3ccfc", "#8c9bf9", "#5369f7", "#2440f5"]),
+                  rest="#b4bffa", paper="#eef0ec", pixel="#1a2fc0", tile="#2440f5", on_tile="#f7f8f5", ledge="#14248f", ramp=["#e2e5e0", "#c3ccfc", "#8c9bf9", "#5369f7", "#2440f5"]),
 }
 
 
@@ -76,6 +93,7 @@ def fetch():
         week=[per_day[i] for i in range(7)],
         streak=streaks(by_date, dt.datetime.now(dt.timezone.utc).date()),
         latest=max(others, key=lambda r: r["pushedAt"]),
+        by_name={r["name"]: r for r in repos},
         languages=collections.Counter(
             r["primaryLanguage"]["name"].replace("Jupyter Notebook", "Jupyter") for r in repos if r["primaryLanguage"]))
 
@@ -101,7 +119,7 @@ def frame(t, w, h, title, label, body, css=""):
 <style>text{{white-space:pre}}.narrow{{display:none}}@media(max-width:560px){{.wide{{display:none}}.narrow{{display:inline}}}}{css}@media(prefers-reduced-motion:reduce){{*{{animation:none!important}}}}</style>
 <rect x=".5" y=".5" width="{w - 1}" height="{h - 1}" rx="10" fill="{t["bg"]}" stroke="{t["line"]}"/>
 <path d="M.5 36V10.5a10 10 0 0 1 10-10H{w - 10.5}a10 10 0 0 1 10 10V36z" fill="{t["bar"]}" stroke="{t["line"]}"/>
-{dots}{text(w / 2, 23, title, t["mute"], 13, anchor="middle")}
+{dots}{text(w / 2, 23, title, t["mute"], 13, anchor="middle", cls="wide")}{text(w / 2, 27, title, t["mute"], 26, anchor="middle", cls="narrow")}
 {body}
 </svg>
 '''
@@ -204,7 +222,61 @@ def habits(t, d):
            ".slide{animation:slide .6s cubic-bezier(.2,.8,.2,1) both}@keyframes slide{from{transform:scaleX(0)}}")
     label = ("Contributions by weekday: " + ", ".join(f"{DAYS[i]} {v}" for i, v in enumerate(week))
              + ". Public repositories by main language: " + ", ".join(f"{k} {v}" for k, v in langs) + ".")
-    return frame(t, w, h, "git log --all | sort | uniq -c", label, f'<g class="wide">{wide}</g><g class="narrow">{narrow}</g>', css)
+    return frame(t, w, h, "habits", label, f'<g class="wide">{wide}</g><g class="narrow">{narrow}</g>', css)
+
+
+def nest(path, x, y, w, h):
+    """Another SVG file, placed inside a card."""
+    svg = path.read_text().strip()
+    head = svg[:svg.index(">") + 1]
+    box = re.search(r'viewBox="([^"]+)"', head)[1]
+    return (f'<svg xmlns:xlink="http://www.w3.org/1999/xlink" x="{x}" y="{y}" width="{w}" height="{h}" viewBox="{box}" fill="none">'
+            + svg[len(head):])
+
+
+def sprites():
+    """scripts/sprites.txt as {name: [path, path]}."""
+    out = collections.defaultdict(list)
+    for block in (ROOT / "scripts" / "sprites.txt").read_text().split("\n\n")[1:]:
+        title, *lines = block.strip().split("\n")
+        out[title.split()[0]].append("".join(
+            f"M{m.start()} {y}.5h{len(m[0])}" for y, line in enumerate(lines) for m in re.finditer("#+", line)))
+    return out
+
+
+def project(t, frames, repo, name, lines, right_side):
+    """Half-width card. Two sit side by side on a computer; on a phone each fills the row."""
+    w, h, tile = 415, 152, 152
+    art = "".join(f'<path class="f{i}" d="{d}"/>' for i, d in enumerate(frames))
+    star = "M0-6.5 1.9-2.1 6.6-1.7 3 1.4 4.1 6 0 3.5-4.1 6-3 1.4-6.6-1.7-1.9-2.1z"
+    x, language = tile + 18, (repo["primaryLanguage"] or {}).get("name", "").replace("Jupyter Notebook", "Jupyter")
+    body = (f'<rect x=".5" y=".5" width="{w - 1}" height="{h - 1}" rx="10" fill="{t["bg"]}" stroke="{t["line"]}"/>'
+            f'<path d="M{tile} 1V{h - 1}H10.5a9.5 9.5 0 0 1-9.5-9.5V10.5A9.5 9.5 0 0 1 10.5 1z" fill="{t["tile"]}"/>'
+            f'<g transform="translate(20 20) scale(7)" stroke="{t["on_tile"]}" stroke-width="1.02" shape-rendering="crispEdges">{art}</g>'
+            + text(x, 35, name, t["ink"], 16, 700)
+            + "".join(text(x, 60 + i * 19, line, t["mute"], 13) for i, line in enumerate(lines))
+            + f'<circle cx="{x + 5}" cy="{h - 22.5}" r="5" fill="{t["accent"]}"/>' + text(x + 17, h - 18, language, t["ink"], 13)
+            + f'<path transform="translate({w - 46} {h - 23})" d="{star}" fill="{t["accent"]}"/>' + text(w - 34, h - 18, repo["stargazerCount"], t["ink"], 13))
+    shift = "translateX(5px)" if right_side else "none"
+    label = f'{name}: {" ".join(lines)} {language}, {repo["stargazerCount"]} stars.'
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 160" width="420" height="160" role="img" aria-label="{escape(label)}" font-family="{MONO}">
+<style>text{{white-space:pre}}.slot{{transform:{shift}}}@media(max-width:400px){{.slot{{transform:scale(1.012)}}}}.f0{{animation:a 1.8s steps(1) infinite}}.f1{{animation:b 1.8s steps(1) infinite;opacity:0}}@keyframes a{{50%{{opacity:0}}}}@keyframes b{{50%{{opacity:1}}}}@media(prefers-reduced-motion:reduce){{*{{animation:none!important}}}}</style>
+<g class="slot">{body}</g>
+</svg>
+'''
+
+
+def button(t, sprite, label, i):
+    """An arcade-style key. The icons hop one after another."""
+    w, h, size = 136, 46, 13
+    x = (w - (24 + 9 + len(label) * 7.8)) / 2
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" aria-label="{escape(label)}" font-family="{MONO}">
+<style>.hop{{animation:hop 5s {i * .14:.2f}s infinite}}@keyframes hop{{0%,6%,100%{{transform:none}}3%{{transform:translateY(-5px)}}}}@media(prefers-reduced-motion:reduce){{*{{animation:none!important}}}}</style>
+<rect y="5" width="{w}" height="{h - 5}" rx="8" fill="{t["ledge"]}"/><rect width="{w}" height="{h - 5}" rx="8" fill="{t["tile"]}"/>
+<g class="hop"><path transform="translate({x:.1f} 8.5) scale(2)" d="{sprites()[sprite][0]}" stroke="{t["on_tile"]}" stroke-width="1.02" shape-rendering="crispEdges"/></g>
+{text(f"{x + 33:.1f}", 25, label, t["on_tile"], size, 700)}
+</svg>
+'''
 
 
 if __name__ == "__main__":
@@ -212,4 +284,16 @@ if __name__ == "__main__":
     for name, theme in THEMES.items():
         (ROOT / "assets" / f"terminal-{name}.svg").write_text(terminal(theme, data, now))
         (ROOT / "assets" / f"habits-{name}.svg").write_text(habits(theme, data))
-    print({k: str(v) for k, v in data.items()})
+        (ROOT / "assets" / f"stack-{name}.svg").write_text(frame(
+            theme, 880, 142, "stack", "Python, PyTorch, TensorFlow, OpenCV, scikit-learn, FastAPI, Flask, PostgreSQL, Docker, Azure, AWS, Go, Flutter and Git",
+            nest(ROOT / "scripts" / f"icons-{name}.svg", 28, 64, 824, 50.8)))
+        snake = ROOT / "build" / f"snake-{name}.svg"
+        if snake.exists():
+            (ROOT / "assets" / f"snake-{name}.svg").write_text(frame(
+                theme, 880, 224, "snake", "A snake eating the squares of the GitHub contribution graph", nest(snake, 22, 34, 836, 182.4)))
+        for i, (sprite, label) in enumerate(BUTTONS):
+            (ROOT / "assets" / f"button-{sprite}-{name}.svg").write_text(button(theme, sprite, label, i))
+        for i, (sprite, repo, title, lines) in enumerate(PROJECTS):
+            (ROOT / "assets" / f"project-{i + 1}-{name}.svg").write_text(
+                project(theme, sprites()[sprite], data["by_name"][repo], title, lines, i % 2 == 1))
+    print({k: str(v) for k, v in data.items() if k != "by_name"})
