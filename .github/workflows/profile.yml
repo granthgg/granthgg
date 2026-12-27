@@ -2,7 +2,7 @@ name: Redraw profile
 
 on:
   schedule:
-    - cron: "30 19 * * *" # 01:00 in India
+    - cron: "17 1,7,13,19 * * *" # four times a day
   workflow_dispatch:
   push:
     branches: [main]
@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency: redraw
 
@@ -42,3 +43,9 @@ jobs:
           git commit -m "Redraw profile"
           git pull --rebase --quiet
           git push
+
+      # GitHub switches a schedule off after 60 quiet days. Enabling it again on every run resets that clock.
+      - name: Keep the schedule on
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/profile.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}

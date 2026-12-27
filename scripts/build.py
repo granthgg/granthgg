@@ -25,6 +25,21 @@ THEMES = {
 }
 
 
+def streaks(by_date, today):
+    """Current and longest run of days with a contribution. A quiet today does not end the current run yet."""
+    longest = run = 0
+    day = min(by_date)
+    while day <= today:
+        run = run + 1 if by_date.get(day) else 0
+        longest = max(longest, run)
+        day += dt.timedelta(days=1)
+    day, current = today if by_date.get(today) else today - dt.timedelta(days=1), 0
+    while by_date.get(day):
+        current += 1
+        day -= dt.timedelta(days=1)
+    return current, longest
+
+
 def fetch():
     this_year = dt.date.today().year
     years = " ".join(
@@ -45,12 +60,12 @@ def fetch():
     user = body["data"]["user"]
 
     per_day = collections.Counter()
-    best = (0, "")
+    by_date = {}
     for y in range(2020, this_year + 1):
         for week in user[f"y{y}"]["contributionCalendar"]["weeks"]:
             for day in week["contributionDays"]:
                 per_day[day["weekday"]] += day["contributionCount"]
-                best = max(best, (day["contributionCount"], day["date"]))
+                by_date[dt.date.fromisoformat(day["date"])] = day["contributionCount"]
     repos = user["repositories"]["nodes"]
     others = [r for r in repos if r["name"] != LOGIN]
     return dict(
@@ -59,7 +74,7 @@ def fetch():
         repos=user["repositories"]["totalCount"],
         stars=sum(r["stargazerCount"] for r in repos),
         week=[per_day[i] for i in range(7)],
-        best=best,
+        streak=streaks(by_date, dt.datetime.now(dt.timezone.utc).date()),
         latest=max(others, key=lambda r: r["pushedAt"]),
         languages=collections.Counter(
             r["primaryLanguage"]["name"].replace("Jupyter Notebook", "Jupyter") for r in repos if r["primaryLanguage"]))
@@ -69,7 +84,7 @@ def age(start, today):
     years, months, days = today.year - start.year, today.month - start.month, today.day - start.day
     if days < 0:
         months -= 1
-        days += (today.replace(day=1) - dt.timedelta(days=1)).day
+        days += max((today.replace(day=1) - dt.timedelta(days=1)).day, start.day)
     if months < 0:
         years, months = years - 1, months + 12
     return ", ".join(f"{n} {unit}{'' if n == 1 else 's'}" for n, unit in ((years, "year"), (months, "month"), (days, "day")) if n)
@@ -113,6 +128,7 @@ def terminal(t, d, today):
         ("Repos", f'{d["repos"]} public'),
         ("Stars", d["stars"]),
         ("Contributions", f"{contributions:,}"),
+        ("Streak", f'{d["streak"][0]} now, {d["streak"][1]} days best'),
         ("Busiest day", DAYS[max(range(7), key=lambda i: d["week"][i])]),
         ("Last push", d["latest"]["name"]),
     ]
