@@ -16,12 +16,12 @@
   <a href="https://github.com/granthgg/Personalised-E-Commerce-Product-Recommendation"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/project-4-dark.svg"><img src="assets/project-4-light.svg" alt="E-commerce recommender: Flipkart GRiD 5.0 semi-final" width="420"></picture></a>
 </p>
 
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/streak-dark.svg"><img src="assets/streak-light.svg" alt="Total contributions, current streak and longest streak" width="100%"></picture>
+
 <picture><source media="(prefers-color-scheme: dark)" srcset="assets/snake-dark.svg"><img src="assets/snake-light.svg" alt="Snake eating the squares of my GitHub contribution graph" width="100%"></picture>
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="assets/habits-dark.svg"><img src="assets/habits-light.svg" alt="Contributions by day of the week, and public repos by main language" width="100%"></picture>
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="assets/stack-dark.svg"><img src="assets/stack-light.svg" alt="Python, PyTorch, TensorFlow, OpenCV, scikit-learn, FastAPI, Flask, PostgreSQL, Docker, Azure, AWS, Go, Flutter and Git" width="100%"></picture>
-
-<p align="center"><sub>This page <a href="scripts/build.py">redraws itself</a> from live GitHub data four times a day.</sub></p>
 
 <!-- Stack icons: github.com/tandpfun/skill-icons (MIT). Snake: github.com/Platane/snk (MIT). -->

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 136 46" width="136" height="46" role="img" aria-label="LinkedIn" font-family="ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace">
 <style>.hop{animation:hop 5s 0.14s infinite}@keyframes hop{0%,6%,100%{transform:none}3%{transform:translateY(-5px)}}@media(prefers-reduced-motion:reduce){*{animation:none!important}}</style>
-<rect y="5" width="136" height="41" rx="8" fill="#14248f"/><rect width="136" height="41" rx="8" fill="#2440f5"/>
-<g class="hop"><path transform="translate(20.3 8.5) scale(2)" d="M1 1.5h2M1 2.5h2M1 4.5h2M4 4.5h2M7 4.5h3M1 5.5h2M4 5.5h7M1 6.5h2M4 6.5h3M9 6.5h2M1 7.5h2M4 7.5h2M9 7.5h2M1 8.5h2M4 8.5h2M9 8.5h2M1 9.5h2M4 9.5h2M9 9.5h2M1 10.5h2M4 10.5h2M9 10.5h2" stroke="#f7f8f5" stroke-width="1.02" shape-rendering="crispEdges"/></g>
-<text x="53.3" y="25" font-size="13" fill="#f7f8f5" font-weight="700" text-anchor="start">LinkedIn</text>
+<rect y="5" width="136" height="41" rx="8" fill="#8c8c8c"/><rect width="136" height="41" rx="8" fill="#141414"/>
+<g class="hop"><path transform="translate(20.3 8.5) scale(2)" d="M1 1.5h2M1 2.5h2M1 4.5h2M4 4.5h2M7 4.5h3M1 5.5h2M4 5.5h7M1 6.5h2M4 6.5h3M9 6.5h2M1 7.5h2M4 7.5h2M9 7.5h2M1 8.5h2M4 8.5h2M9 8.5h2M1 9.5h2M4 9.5h2M9 9.5h2M1 10.5h2M4 10.5h2M9 10.5h2" stroke="#fafafa" stroke-width="1.02" shape-rendering="crispEdges"/></g>
+<text x="53.3" y="25" font-size="13" fill="#fafafa" font-weight="700" text-anchor="start">LinkedIn</text>
 </svg>

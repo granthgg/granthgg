@@ -34,27 +34,37 @@ PROJECTS = [
 # sprite, label
 BUTTONS = [("portfolio", "Portfolio"), ("linkedin", "LinkedIn"), ("x", "Twitter"), ("email", "Email"), ("lanchat", "lanchat"), ("paper", "IEEE paper")]
 
+# White, greys and black only.
 THEMES = {
-    "dark": dict(bg="#0b0d10", bar="#15191d", line="#2a3035", ink="#eef0ec", mute="#9aa39d", accent="#7c8dff",
-                 rest="#3a4490", paper="#7c8dff", pixel="#0b0d10", tile="#7c8dff", on_tile="#0b0d10", ledge="#3d4aa8", ramp=["#1b2027", "#2b3372", "#4450b5", "#6272f0", "#a3afff"]),
-    "light": dict(bg="#f7f8f5", bar="#e9ece6", line="#cfd5cd", ink="#0b0d10", mute="#5e6762", accent="#2440f5",
-                  rest="#b4bffa", paper="#eef0ec", pixel="#1a2fc0", tile="#2440f5", on_tile="#f7f8f5", ledge="#14248f", ramp=["#e2e5e0", "#c3ccfc", "#8c9bf9", "#5369f7", "#2440f5"]),
+    "dark": dict(bg="#0a0a0a", bar="#151515", line="#2e2e2e", panel="#1b1b1b", ink="#f5f5f5", mute="#9a9a9a", accent="#f5f5f5",
+                 rest="#4d4d4d", paper="#e8e8e8", pixel="#0a0a0a", tile="#1f1f1f", on_tile="#f5f5f5", key="#f0f0f0", on_key="#0a0a0a",
+                 ledge="#8c8c8c", ramp=["#1c1c1c", "#3d3d3d", "#636363", "#8f8f8f", "#bdbdbd"]),
+    "light": dict(bg="#fafafa", bar="#ececec", line="#d4d4d4", panel="#efefef", ink="#0a0a0a", mute="#666666", accent="#0a0a0a",
+                  rest="#bdbdbd", paper="#ededed", pixel="#0a0a0a", tile="#141414", on_tile="#fafafa", key="#141414", on_key="#fafafa",
+                  ledge="#8c8c8c", ramp=["#e6e6e6", "#c4c4c4", "#9a9a9a", "#6b6b6b", "#3d3d3d"]),
 }
+INDIA = dt.timezone(dt.timedelta(hours=5, minutes=30))
 
 
 def streaks(by_date, today):
-    """Current and longest run of days with a contribution. A quiet today does not end the current run yet."""
-    longest = run = 0
-    day = min(by_date)
+    """Current and longest run of days with a contribution, each as (days, first, last).
+
+    A quiet today does not end the current run yet.
+    """
+    best, start, day = (0, None, None), None, min(by_date)
     while day <= today:
-        run = run + 1 if by_date.get(day) else 0
-        longest = max(longest, run)
+        if by_date.get(day):
+            start = start or day
+            best = max(best, ((day - start).days + 1, start, day), key=lambda run: run[0])
+        else:
+            start = None
         day += dt.timedelta(days=1)
-    day, current = today if by_date.get(today) else today - dt.timedelta(days=1), 0
-    while by_date.get(day):
-        current += 1
-        day -= dt.timedelta(days=1)
-    return current, longest
+    last = today if by_date.get(today) else today - dt.timedelta(days=1)
+    first = last
+    while by_date.get(first):
+        first -= dt.timedelta(days=1)
+    length = (last - first).days
+    return (length, first + dt.timedelta(days=1), last) if length else (0, None, None), best
 
 
 def fetch():
@@ -91,7 +101,8 @@ def fetch():
         repos=user["repositories"]["totalCount"],
         stars=sum(r["stargazerCount"] for r in repos),
         week=[per_day[i] for i in range(7)],
-        streak=streaks(by_date, dt.datetime.now(dt.timezone.utc).date()),
+        streak=streaks(by_date, dt.datetime.now(INDIA).date()),
+        active=[day for day in sorted(by_date) if by_date[day]],
         latest=max(others, key=lambda r: r["pushedAt"]),
         by_name={r["name"]: r for r in repos},
         languages=collections.Counter(
@@ -146,7 +157,6 @@ def terminal(t, d, today):
         ("Repos", f'{d["repos"]} public'),
         ("Stars", d["stars"]),
         ("Contributions", f"{contributions:,}"),
-        ("Streak", f'{d["streak"][0]} now, {d["streak"][1]} days best'),
         ("Busiest day", DAYS[max(range(7), key=lambda i: d["week"][i])]),
         ("Last push", d["latest"]["name"]),
     ]
@@ -168,9 +178,9 @@ def terminal(t, d, today):
             continue
         k, v = row
         a, b = x + len(k) * 9.1 + 10, right - len(str(v)) * 9.1 - 10
-        line(text(x, y, k, t["accent"]) + text(right, y, v, t["ink"], anchor="end")
+        line(text(x, y, k, t["mute"]) + text(right, y, v, t["ink"], anchor="end")
              + f'<path d="M{a:.0f} {y - 4}H{b:.0f}" stroke="{t["mute"]}" opacity=".5" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="0 7"/>')
-        y += 24.5
+        y += 26.5
     y = top + 120 * px
     line("".join(f'<rect x="{x + i * 30}" y="{y - 14}" width="30" height="14" fill="{c}"/>' for i, c in enumerate(t["ramp"] + [t["ink"]]))
          + f'<rect class="cursor" x="{right - 10}" y="{y - 16}" width="10" height="18" fill="{t["accent"]}"/>')
@@ -225,6 +235,35 @@ def habits(t, d):
     return frame(t, w, h, "habits", label, f'<g class="wide">{wide}</g><g class="narrow">{narrow}</g>', css)
 
 
+def streak(t, d, today):
+    w, h, (now, best), active = 880, 258, d["streak"], d["active"]
+    full = lambda day: f"{day.day} {day:%b %Y}"
+    brief = lambda day: f"{day.day} {day:%b}"
+    span = lambda run, f: f(run[1]) if run[0] == 1 else f"{f(run[1])} \u2013 {f(run[2])}"
+    idle = active[-1]
+    columns = [
+        ("Total contributions", f'{sum(d["week"]):,}', "", f"Since {full(active[0])}", "Total", f"since {active[0].year}"),
+        ("Current streak", now[0], "day" if now[0] == 1 else "days",
+         span(now, full) if now[0] else f"Last active {full(idle)}", "Current streak", span(now, brief) if now[0] else f"last {brief(idle)}"),
+        ("Longest streak", best[0], "day" if best[0] == 1 else "days", span(best, full), "Longest streak", f"{best[1]:%b %Y}"),
+    ]
+    wide = f'<rect x="306" y="54" width="268" height="148" rx="8" fill="{t["panel"]}"/>'
+    narrow = f'<rect x="300" y="50" width="280" height="194" rx="8" fill="{t["panel"]}"/>'
+    for i, (label, number, unit, when, short, short_when) in enumerate(columns):
+        cx = 163 + i * 277
+        value = lambda size, small: (f'<text x="{{x}}" y="{{y}}" text-anchor="middle" font-weight="700" fill="{t["ink"]}" font-size="{size}">{number}'
+                                     + (f'<tspan font-size="{small}" dx="{small // 3}">{unit}</tspan>' if unit else "") + "</text>")
+        wide += (f'<g class="pop" style="animation-delay:{i * .12:.2f}s">' + text(cx, 88, label, t["mute"], 15, anchor="middle")
+                 + value(46, 18).format(x=cx, y=142) + text(cx, 176, when, t["mute"], 13 if len(when) < 20 else 12, anchor="middle") + "</g>")
+        cx = 152 + i * 288
+        narrow += (text(cx, 92, short, t["mute"], 28, anchor="middle") + value(72, 30).format(x=cx, y=170)
+                   + text(cx, 220, short_when, t["mute"], 25, anchor="middle"))
+    wide += text(w / 2, 232, f"Updated {full(today)} \u00b7 GitHub contribution calendar", t["mute"], 12, anchor="middle")
+    label = "; ".join(f"{c[0]}: {c[1]} {c[2]} ({c[3]})" for c in columns) + f". Updated {full(today)}."
+    return frame(t, w, h, "streak", label, f'<g class="wide">{wide}</g><g class="narrow">{narrow}</g>',
+                 ".pop{animation:pop .5s both}@keyframes pop{from{opacity:0;transform:translateY(6px)}}")
+
+
 def nest(path, x, y, w, h):
     """Another SVG file, placed inside a card."""
     svg = path.read_text().strip()
@@ -272,18 +311,19 @@ def button(t, sprite, label, i):
     x = (w - (24 + 9 + len(label) * 7.8)) / 2
     return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" aria-label="{escape(label)}" font-family="{MONO}">
 <style>.hop{{animation:hop 5s {i * .14:.2f}s infinite}}@keyframes hop{{0%,6%,100%{{transform:none}}3%{{transform:translateY(-5px)}}}}@media(prefers-reduced-motion:reduce){{*{{animation:none!important}}}}</style>
-<rect y="5" width="{w}" height="{h - 5}" rx="8" fill="{t["ledge"]}"/><rect width="{w}" height="{h - 5}" rx="8" fill="{t["tile"]}"/>
-<g class="hop"><path transform="translate({x:.1f} 8.5) scale(2)" d="{sprites()[sprite][0]}" stroke="{t["on_tile"]}" stroke-width="1.02" shape-rendering="crispEdges"/></g>
-{text(f"{x + 33:.1f}", 25, label, t["on_tile"], size, 700)}
+<rect y="5" width="{w}" height="{h - 5}" rx="8" fill="{t["ledge"]}"/><rect width="{w}" height="{h - 5}" rx="8" fill="{t["key"]}"/>
+<g class="hop"><path transform="translate({x:.1f} 8.5) scale(2)" d="{sprites()[sprite][0]}" stroke="{t["on_key"]}" stroke-width="1.02" shape-rendering="crispEdges"/></g>
+{text(f"{x + 33:.1f}", 25, label, t["on_key"], size, 700)}
 </svg>
 '''
 
 
 if __name__ == "__main__":
-    data, now = fetch(), dt.datetime.now(dt.timezone.utc).date()
+    data, now = fetch(), dt.datetime.now(INDIA).date()
     for name, theme in THEMES.items():
         (ROOT / "assets" / f"terminal-{name}.svg").write_text(terminal(theme, data, now))
         (ROOT / "assets" / f"habits-{name}.svg").write_text(habits(theme, data))
+        (ROOT / "assets" / f"streak-{name}.svg").write_text(streak(theme, data, now))
         (ROOT / "assets" / f"stack-{name}.svg").write_text(frame(
             theme, 880, 142, "stack", "Python, PyTorch, TensorFlow, OpenCV, scikit-learn, FastAPI, Flask, PostgreSQL, Docker, Azure, AWS, Go, Flutter and Git",
             nest(ROOT / "scripts" / f"icons-{name}.svg", 28, 64, 824, 50.8)))
@@ -296,4 +336,4 @@ if __name__ == "__main__":
         for i, (sprite, repo, title, lines) in enumerate(PROJECTS):
             (ROOT / "assets" / f"project-{i + 1}-{name}.svg").write_text(
                 project(theme, sprites()[sprite], data["by_name"][repo], title, lines, i % 2 == 1))
-    print({k: str(v) for k, v in data.items() if k != "by_name"})
+    print({k: str(v) for k, v in data.items() if k not in ("by_name", "active")})

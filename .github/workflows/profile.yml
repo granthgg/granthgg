@@ -26,8 +26,8 @@ jobs:
         with:
           github_user_name: ${{ github.repository_owner }}
           outputs: |
-            build/snake-dark.svg?color_snake=#eef0ec&color_dots=#1b2027,#2b3372,#4450b5,#6272f0,#a3afff
-            build/snake-light.svg?color_snake=#0b0d10&color_dots=#e2e5e0,#c3ccfc,#8c9bf9,#5369f7,#2440f5
+            build/snake-dark.svg?color_snake=#ffffff&color_dots=#1c1c1c,#3d3d3d,#636363,#8f8f8f,#bdbdbd
+            build/snake-light.svg?color_snake=#000000&color_dots=#e6e6e6,#c4c4c4,#9a9a9a,#6b6b6b,#3d3d3d
 
       - name: Draw every card
         run: python3 -B scripts/build.py
